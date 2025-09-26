@@ -1,0 +1,33 @@
+body{
+	background: linear-gradient(135deg, #109dfa, #ef280f);
+}
+
+.form-container{
+	animation: fade-in 1.5s ease-in-out;
+	transition: all 0.4s ease-in-out;
+}
+
+@keyframes fade-in{
+	form{opacity: 0; transform: scale(0.95);}
+	to {opacity: 1; transform: scale(1);}
+}
+
+.form-container:focus{
+	border-color: #02ac66;
+	box-shadow: 0 0 10px rgba(111,66, 193, 0.5);
+	transition: 0.3s ease-in-out;
+}
+
+.btn-efect{
+	transition: all 0.3s eas-in-out;
+	box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+}
+
+.btn-efect:hover{
+	transform: scale(1.05);
+	box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3);
+	background-color: #e36b2c;
+	color: #fff;
+}
+
+	
