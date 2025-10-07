@@ -1,17 +1,35 @@
 const API_URL = "http://127.0.0.1:8000";
 
+function getToken() {
+  const token = localStorage.getItem("token");
+  if (!token) throw new Error("No hay token de usuario. Inicia sesión primero.");
+  return token;
+}
+
+async function handleResponse(response) {
+  if (!response.ok) {
+    let errorMsg = `Error: ${response.status}`;
+    try {
+      const data = await response.json();
+      if (data.detail) errorMsg = data.detail;
+    } catch {}
+    if (response.status === 401) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user_id");
+      errorMsg = "Sesión expirada. Por favor inicia sesión de nuevo.";
+    }
+    throw new Error(errorMsg);
+  }
+  return await response.json();
+}
+
 export async function register(username, email, password) {
   const response = await fetch(`${API_URL}/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username, email, password }),
   });
-  if (!response.ok) {
-    const errorData = await response.json();
-    console.error("Error en backend (register):", errorData);
-    throw new Error(errorData.detail || "Error al registrar usuario");
-  }
-  return await response.json();
+  return handleResponse(response);
 }
 
 export async function login(username, password) {
@@ -20,56 +38,54 @@ export async function login(username, password) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username, password }),
   });
-  if (!response.ok) {
-    const errorData = await response.json();
-    console.error("Error en backend (login):", errorData);
-    throw new Error(errorData.detail || "Error al iniciar sesión");
-  }
-  return await response.json();
+  const data = await handleResponse(response);
+  localStorage.setItem("token", data.access_token);
+  localStorage.setItem("user_id", data.user_id);
+  return data;
+}
+
+async function fetchWithToken(url, options = {}) {
+  const token = getToken();
+  options.headers = {
+    ...(options.headers || {}),
+    "Authorization": `Bearer ${token}`
+  };
+  const response = await fetch(url, options);
+  return handleResponse(response);
 }
 
 export async function getNotes() {
-  const token = localStorage.getItem("token");
-  const response = await fetch(`${API_URL}/notes/`, {
-    headers: {"Authorization": `Bearer ${token}`}
-  });
-  if (!response.ok) {
-    throw new Error("Error al obtener notas");
-  }
-  return await response.json();
+  return fetchWithToken(`${API_URL}/notes/`);
 }
 
 export async function createNote(text) {
-  const token = localStorage.getItem("token");
-  const response = await fetch(`${API_URL}/notes/`, {
+  return fetchWithToken(`${API_URL}/notes/`, {
     method: "POST",
-    headers: {"Content-Type": "application/json", "Authorization": `Bearer ${token}`},
-    body: JSON.stringify({ text }),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text })
   });
-  if (!response.ok) {
-    throw new Error("Error al crear nota");
-  }
-  return await response.json();
 }
 
-
 export async function updateNote(note_id, text) {
-  const token = localStorage.getItem("token");
-  const response = await fetch(`${API_URL}/notes/${note_id}`, {
+  return fetchWithToken(`${API_URL}/notes/${note_id}`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ text }),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text })
   });
-  if (!response.ok) throw new Error("Error al actualizar nota");
-  return await response.json();
 }
 
 export async function deleteNote(note_id) {
-  const token = localStorage.getItem("token");
-  const response = await fetch(`${API_URL}/notes/${note_id}`, {
-    method: "DELETE",
-    headers: { Authorization: `Bearer ${token}` },
+  return fetchWithToken(`${API_URL}/notes/${note_id}`, {
+    method: "DELETE"
   });
-  if (!response.ok) throw new Error("Error al eliminar nota");
-  return await response.json();
+}
+
+export async function uploadNoteFile(note_id, file) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  return fetchWithToken(`${API_URL}/notes/${note_id}/upload`, {
+    method: "POST",
+    body: formData
+  });
 }

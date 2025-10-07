@@ -1,91 +1,140 @@
 import { useEffect, useState } from "react";
-import { getNotes, createNote, updateNote, deleteNote } from "../api.js";
-import "../estilo/estiloNotas.css";
+import { getNotes, createNote, updateNote, deleteNote, uploadNoteFile } from "../api.js";
+import "../estilo/EstiloNotas.css";
+import NoteEditor from "../components/NoteEditor.jsx";
 
-export default function Notas() {
+export default function Notes() {
   const [notes, setNotes] = useState([]);
-  const [newNote, setNewNote] = useState("");
-  const [editNote, setEditNote] = useState(null);
   const [loading, setLoading] = useState(false);
-  const userId = localStorage.getItem("user_id");
+  const [selectedNote, setSelectedNote] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const [fileToUpload, setFileToUpload] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false); 
 
-  useEffect(() => {
-    async function fetchNotes() {
-      try {
-        setLoading(true);
-        const data = await getNotes(userId);
-        setNotes(data);
-      } catch (err) {
-        console.error("Error al obtener notas:", err);
-      } finally {
-        setLoading(false);
+  function showMsg(type, text) {
+    setMsg({ type, text });
+    setTimeout(() => setMsg(null), 4000);
+  }
+
+  async function fetchNotes() {
+    try {
+      setLoading(true);
+      const data = await getNotes();
+      setNotes(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error("Error getNotes:", err);
+      showMsg("danger", err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { fetchNotes(); }, []);
+
+  function handleCreate() {
+    setSelectedNote({ id: null, text: "", attachment: null });
+    setFileToUpload(null);
+  }
+
+  async function handleSave() {
+    if (!selectedNote) return showMsg("danger", "Primero crea o selecciona una nota.");
+    try {
+      let updatedNote;
+      if (!selectedNote.id) {
+        updatedNote = await createNote(selectedNote.text);
+        setNotes([updatedNote, ...notes]);
+      } else {
+        updatedNote = await updateNote(selectedNote.id, selectedNote.text);
+        setNotes(notes.map(n => n.id === updatedNote.id ? updatedNote : n));
       }
-    }
-    fetchNotes();
-  }, [userId]);
-
- async function handleAddNote() {
-    if (!newNote.trim()) return;
-    try {
-      const note = await createNote(newNote);
-      setNotes([note, ...notes]);
-      setNewNote("");
+      setSelectedNote(updatedNote);
+      showMsg("success", `Nota ${!selectedNote.id ? "creada" : "actualizada"} correctamente`);
     } catch (err) {
-      console.error("Error al crear nota:", err);
+      console.error("Error handleSave:", err);
+      showMsg("danger", err.message);
     }
   }
 
-  async function handleUpdateNote(id) {
-    if (!editNote?.text.trim()) return;
+  async function handleDelete() {
+    if (!selectedNote?.id) return showMsg("danger", "Selecciona una nota guardada para eliminar.");
     try {
-      const updated = await updateNote(id, editNote.text);
-      setNotes(notes.map(n => (n.id === id ? updated : n)));
-      setEditNote(null);
+      await deleteNote(selectedNote.id);
+      setNotes(notes.filter(n => n.id !== selectedNote.id));
+      setSelectedNote(null);
+      showMsg("success", "Nota eliminada correctamente");
     } catch (err) {
-      console.error("Error al actualizar nota:", err);
+      console.error("Error handleDelete:", err);
+      showMsg("danger", err.message);
     }
   }
 
-  async function handleDeleteNote(id) {
+  async function handleUpload(file) {
+    if (!selectedNote?.id) return showMsg("danger", "Guarda la nota primero antes de subir un archivo.");
+    if (!file) return showMsg("danger", "Selecciona un archivo.");
     try {
-      await deleteNote(id);
-      setNotes(notes.filter(n => n.id !== id));
+      showMsg("info", "Subiendo archivo...");
+      const updatedNote = await uploadNoteFile(selectedNote.id, file);
+      setNotes(notes.map(n => n.id === updatedNote.id ? updatedNote : n));
+      setSelectedNote(updatedNote);
+      showMsg("success", `Archivo "${file.name}" subido correctamente`);
     } catch (err) {
-      console.error("Error al eliminar nota:", err);
+      console.error("Error handleUpload:", err);
+      showMsg("danger", err.message);
     }
+  }
+
+  function selectNote(note) {
+    setSelectedNote(note);
+    setFileToUpload(null);
+    setSidebarOpen(false); 
   }
 
   return (
-    <div className="container-notes">
-      <h2 className="text-center mb-4">Mis Notas</h2>
-      <div className="input-group mb-3">
-        <input type="text" className="form-control" placeholder="Escribe una nueva nota..." value={newNote} onChange={(e) => setNewNote(e.target.value)}/>
-        <button className="btn btn-primary" onClick={handleAddNote}> Agregar </button>
-      </div>
-
-      {loading && <p className="text-center">Cargando notas...</p>}
-
-      <div>
-        {notes.map((note) => (
-          <div key={note.id} className="note-card d-flex justify-content-between align-items-center">
-            {editNote?.id === note.id ? (
-              <input type="text" className="form-control me-2" value={editNote.text} onChange={(e) => setEditNote({ ...editNote, text: e.target.value })}/>
-            ) : (
-              <p>{note.text}</p>
-            )}
-            <div>
-              {editNote?.id === note.id ? (
-                <button className="btn btn-success btn-sm me-2" onClick={() => handleUpdateNote(note.id)}>Guardar</button>
-              ) : (
-                <button className="btn btn-warning btn-sm me-2" onClick={() => setEditNote(note)}>Editar</button>
-              )}
-              <button className="btn btn-danger btn-sm" onClick={() => handleDeleteNote(note.id)}>Eliminar</button>
+    <div className="notes-layout">
+      <nav className="top-bar">
+        <button className="hamburger" onClick={() => setSidebarOpen(!sidebarOpen)}>☰</button>
+        <div className="top-buttons">
+          <button onClick={handleCreate}>Crear</button>
+          <button onClick={handleSave}>Guardar</button>
+          <button onClick={handleDelete}>Eliminar</button>
+          <label>
+            Adjuntar archivo
+            <input type="file" hidden onChange={e => setFileToUpload(e.target.files?.[0])} />
+          </label>
+          <button onClick={() => handleUpload(fileToUpload)}>Subir archivo</button>
+        </div>
+      </nav>
+      {msg && <div className={`alert alert-${msg.type}`}>{msg.text}</div>}
+      <div className="main-content">
+        <aside className={`sidebar ${sidebarOpen ? "open" : ""}`}>
+          <h6>Historial</h6>
+          {loading && <p>Cargando...</p>}
+          <ul>
+            {notes.map(n => (
+              <li key={n.id} className={selectedNote?.id === n.id ? "active" : ""} onClick={() => selectNote(n)}>
+                {n.text?.slice(0, 60) || "Nota vacía"}
+                {n.attachment && <span className="badge">📎</span>}
+              </li>
+            ))}
+          </ul>
+        </aside>
+        <main className="editor">
+          {selectedNote ? (
+            <NoteEditor
+              note={selectedNote}
+              onSave={({ text }) => setSelectedNote({ ...selectedNote, text })}
+              onCancel={() => setSelectedNote(null)}
+            />
+          ) : <p>Selecciona una nota o crea una nueva.</p>}
+          {selectedNote?.attachment && (
+            <div className="mt-2">
+              <strong>Adjunto: </strong>
+              <a href={`http://127.0.0.1:8000${selectedNote.attachment}`} target="_blank" rel="noreferrer">
+                {selectedNote.attachment.split("/").pop()}
+              </a>
             </div>
-          </div>
-        ))}
-        {notes.length === 0 && !loading && (
-          <p className="text-center text-muted">No tienes notas aún.</p>
-        )}
+          )}
+        </main>
       </div>
     </div>
   );

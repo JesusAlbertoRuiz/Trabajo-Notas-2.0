@@ -1,13 +1,24 @@
-import { useState } from "react";
-export default function NoteEditor({ note, onSave, onCancel }){
-  const [title, setTitle] = useState(note.title||"");
-  const [content,setContent] = useState(note.content||"");
+import { useState, useEffect } from "react";
+
+export default function NoteEditor({ note, onSave, onCancel }) {
+  const [text, setText] = useState(note?.text || "");
+
+  useEffect(() => {
+    setText(note?.text || "");
+  }, [note]);
+
   return (
-    <div>
-      <input value={title} onChange={e=>setTitle(e.target.value)} placeholder="Título" />
-      <textarea value={content} onChange={e=>setContent(e.target.value)} />
-      <button onClick={()=>onSave({...note, title, content})}>Guardar</button>
-      <button onClick={onCancel}>Cancelar</button>
+    <div className="note-editor">
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Escribe tu nota aquí..."
+        rows={10}
+      />
+      <div className="editor-actions mt-2">
+        <button className="btn btn-success me-2" onClick={() => onSave({ text })}>Guardar</button>
+        <button className="btn btn-secondary" onClick={onCancel}>Cancelar</button>
+      </div>
     </div>
   );
 }

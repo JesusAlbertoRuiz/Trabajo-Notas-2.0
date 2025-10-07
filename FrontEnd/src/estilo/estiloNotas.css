@@ -1,34 +1,102 @@
-.container-notes {
-  max-width: 800px;
-  margin: 100px auto;
-  padding: 40px;
-  background: #ffffff;
-  border-radius: 40px;
-  box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.1);
+.notes-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
 }
 
-.note-card {
-  background-color: #f8f9fa;
-  border-radius: 30px;
-  padding: 40px 100px;
-  margin-bottom: 20px;
-  transition: transform 0.2s ease-in-out;
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #c0c0c0;
+  border-bottom: 5px solid #a9a9a9;
+  padding: 10px 20px;
+  width: 100%;
+  box-sizing: border-box;
 }
 
-.note-card:hover {
-  transform: scale(1.02);
+.top-buttons {
+  display: flex;
+  gap: 10px;
+  align-items: center;
 }
 
-.note-card p {
-  margin: 0;
-  font-size: 18px;
-}
-
-.note-card button {
-  margin-left: 5px;
-}
-
-h2 {
-  font-weight: bold;
+.hamburger {
+  font-size: 26px;
+  background: none;
+  border: none;
+  cursor: pointer;
   color: #333;
+  padding: 6px 10px;
+  transition: transform 0.2s ease;
+}
+
+.hamburger:hover {
+  transform: scale(1.1);
+}
+
+.main-content {
+  flex: 1;
+  display: flex;
+  width: 100%;
+  overflow: hidden;
+}
+
+.sidebar {
+  width: 350px;
+  border-right: 1px solid #ddd;
+  background: #fafafa;
+  padding: 10px;
+  overflow-y: auto;
+  transition: transform 0.3s ease-in-out;
+}
+
+.sidebar ul {
+  list-style: none;
+  padding: 0;
+}
+
+.sidebar li {
+  padding: 5px;
+  cursor: pointer;
+}
+
+.sidebar li.active {
+  background: #cccccc;
+  font-weight: bold;
+}
+
+.editor {
+  flex: 1;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+}
+
+.editor textarea {
+  flex: 1;
+  width: 100%;
+  resize: none;
+  font-size: 16px;
+  padding: 10px;
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    position: fixed;
+    top: 60px;
+    left: 0;
+    width: 300px;
+    height: calc(100% - 60px);
+    background: #fafafa;
+    transform: translateX(-100%);
+    z-index: 1000;
+    box-shadow: 2px 0 8px rgba(0,0,0,0.15);
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+  }
 }
